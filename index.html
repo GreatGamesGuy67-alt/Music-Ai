@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA // AI Assistant</title>
+  <script src="https://grapegreen-inc.github.io/GrapeGreen/dashboard/site/Grape_Ai/API.js" defer></script>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #111520;
+      --panel-alt: #171d2c;
+      --border: #232b40;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --sad: #818cf8;
+      --stress: #fb7185;
+      --hungry: #fbbf24;
+      --rizz: #10b981;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Hidden Top Music Player & Tracker Bar (Reveals only when music plays) */
+    .music-tracker {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.25rem;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+      transition: max-height 0.4s ease, padding 0.4s ease, opacity 0.35s ease;
+    }
+
+    .music-tracker.visible {
+      max-height: 140px;
+      padding: 0.85rem 1.25rem;
+      opacity: 1;
+    }
+
+    .track-info {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-width: 210px;
+    }
+
+    .disc {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--accent), #1e293b, var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .disc.spinning {
+      animation: spin 3s linear infinite;
+    }
+
+    .disc-inner {
+      width: 10px;
+      height: 10px;
+      background: var(--bg);
+      border-radius: 50%;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .track-meta h2 {
+      font-size: 0.95rem;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .track-meta p {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .progress-wrap {
+      flex: 1;
+      min-width: 160px;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: monospace;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #07090e;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease, background 0.3s ease;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ctrl-btn {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #05111a;
+      border-color: var(--accent);
+    }
+
+    /* Chat Area */
+    .chat-container {
+      flex: 1;
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.45rem;
+      width: 100%;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .msg-row.bot {
+      justify-content: flex-start;
+    }
+
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 0.9rem 1.15rem;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg.bot {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+    }
+
+    .msg.user {
+      background: var(--accent);
+      color: #06131f;
+      font-weight: 500;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-badge {
+      display: inline-block;
+      margin-top: 0.45rem;
+      font-size: 0.72rem;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    /* Vertical 3-dot Menu next to Bot Messages */
+    .msg-menu-wrap {
+      position: relative;
+      margin-top: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .dots-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .dots-btn:hover,
+    .dots-btn.open {
+      background: var(--panel);
+      border-color: var(--border);
+      color: #fff;
+    }
+
+    .dots-dropdown {
+      position: absolute;
+      top: 34px;
+      left: 0;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.35rem;
+      min-width: 175px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: none;
+      flex-direction: column;
+      gap: 0.15rem;
+      z-index: 30;
+    }
+
+    .dots-dropdown.show {
+      display: flex;
+    }
+
+    .menu-item {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      text-align: left;
+      padding: 0.5rem 0.65rem;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .menu-item:hover {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+    }
+
+    .menu-item.selected {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .menu-item.danger:hover {
+      background: rgba(251, 113, 133, 0.14);
+      color: var(--stress);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(15px);
+      background: var(--panel-alt);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 50;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 3 Giant Starter Boxes */
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-top: auto;
+      padding-top: 1rem;
+    }
+
+    .starter-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.65rem 1.35rem;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      min-height: 145px;
+      justify-content: space-between;
+    }
+
+    .starter-card:hover {
+      border-color: var(--accent);
+      background: var(--panel-alt);
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .starter-icon {
+      font-size: 1.85rem;
+    }
+
+    .starter-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .starter-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* Input Bar */
+    .input-bar {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .input-wrap {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      gap: 0.65rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      background: var(--accent);
+      color: #05111a;
+      border: none;
+      padding: 0 1.4rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .send-btn:hover {
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden Top Music Player & Tracker Bar (Only appears when playing) -->
+  <header class="music-tracker" id="music-tracker">
+    <div class="track-info">
+      <div class="disc" id="disc-icon"><div class="disc-inner"></div></div>
+      <div class="track-meta">
+        <h2 id="track-title">No Track Selected</h2>
+        <p id="track-mood">Queueing audio...</p>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-labels">
+        <span id="note-indicator">NOTE: --</span>
+        <span id="bpm-indicator">BPM: --</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="player-controls">
+      <button class="ctrl-btn" id="play-pause-btn" onclick="togglePlayPause()">❚❚ Pause</button>
+      <button class="ctrl-btn" onclick="stopMusic()">■ Close</button>
+    </div>
+  </header>
+
+  <!-- Main Chat Window -->
+  <main class="chat-container" id="chat-box">
+    <!-- Initial Bot Greeting rendered via JS so it gets the 3-dot menu too -->
+
+    <!-- 3 Giant Starter Boxes -->
+    <div class="starter-grid" id="starter-grid">
+      <button class="starter-card" onclick="sendQuick('I\'m sad')">
+        <span class="starter-icon">🌧️</span>
+        <div>
+          <div class="starter-title">I'm sad</div>
+          <div class="starter-desc">Share what's on your mind right now</div>
+        </div>
+      </button>
+
+      <button class="starter-card" onclick="sendQuick('I need help planning a trip')">
+        <span class="starter-icon">✈️</span>
+        <div>
+          <div class="starter-title">I need help planning a trip</div>
+          <div class="starter-desc">Get destination ideas, packing tips, and itineraries</div>
+        </div>
+      </button>
+
+      <button class="starter-card" onclick="sendQuick('I need help coding')">
+        <span class="starter-icon">💻</span>
+        <div>
+          <div class="starter-title">I need help coding</div>
+          <div class="starter-desc">Debug logic, build features, or brainstorm projects</div>
+        </div>
+      </button>
+    </div>
+  </main>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Message Input Form -->
+  <form class="input-bar" onsubmit="handleUserSubmit(event)">
+    <div class="input-wrap">
+      <input type="text" id="user-input" placeholder="Ask a question or say how you're feeling..." autocomplete="off" />
+      <button type="submit" class="send-btn">Send</button>
+    </div>
+  </form>
+
+  <script>
+    // ==========================================
+    // 0. PRELOADED MULTILINGUAL TTS ENGINE (ZERO-LATENCY WARMUP)
+    // ==========================================
+    let cachedVoices = [];
+    let preloadedUtterances = {};
+    let ttsWarmedUp = false;
+
+    const LYRIC_SAMPLES = [
+      { key: "rushE_0", text: "E, E, E, E, rush E!", lang: "en-US", rate: 1.25, pitch: 1.15 },
+      { key: "rushE_1", text: "Faster, faster, keep going!", lang: "en-US", rate: 1.35, pitch: 1.2 },
+      { key: "noBatidao_0", text: "No batidão, sente a pressão!", lang: "pt-BR", rate: 1.15, pitch: 0.85 },
+      { key: "noBatidao_1", text: "Vem no ritmo do batidão, sem parar!", lang: "pt-BR", rate: 1.2, pitch: 0.85 },
+      { key: "noBatidao_2", text: "Aura máxima, ninguém segura!", lang: "pt-BR", rate: 1.15, pitch: 0.8 }
+    ];
+
+    function pickVoiceForLang(langPrefix) {
+      if (!cachedVoices.length && "speechSynthesis" in window) {
+        cachedVoices = window.speechSynthesis.getVoices();
+      }
+      const exact = cachedVoices.find(v => v.lang.toLowerCase() === langPrefix.toLowerCase());
+      if (exact) return exact;
+      const base = langPrefix.split("-")[0].toLowerCase();
+      return cachedVoices.find(v => v.lang.toLowerCase().startsWith(base)) || null;
+    }
+
+    function preloadTTS() {
+      if (!("speechSynthesis" in window)) return;
+      cachedVoices = window.speechSynthesis.getVoices();
+
+      LYRIC_SAMPLES.forEach(item => {
+        const utter = new SpeechSynthesisUtterance(item.text);
+        utter.lang = item.lang;
+        utter.rate = item.rate;
+        utter.pitch = item.pitch;
+        utter.volume = 0.95;
+        const matchedVoice = pickVoiceForLang(item.lang);
+        if (matchedVoice) utter.voice = matchedVoice;
+        preloadedUtterances[item.key] = utter;
+      });
+    }
+
+    // Silent engine prime on first user interaction so browser TTS voices are immediately warm
+    function warmUpTTSEngine() {
+      if (ttsWarmedUp || !("speechSynthesis" in window)) return;
+      ttsWarmedUp = true;
+      preloadTTS();
+      try {
+        const silentPulse = new SpeechSynthesisUtterance(" ");
+        silentPulse.volume = 0;
+        silentPulse.rate = 2;
+        window.speechSynthesis.speak(silentPulse);
+      } catch (e) {}
+    }
+
+    if ("speechSynthesis" in window) {
+      preloadTTS();
+      window.speechSynthesis.onvoiceschanged = preloadTTS;
+    }
+
+    window.addEventListener("pointerdown", warmUpTTSEngine, { once: true });
+    window.addEventListener("keydown", warmUpTTSEngine, { once: true });
+
+    function speakLyricCue(cueKey, fallbackText, lang = "en-US", rate = 1.1, pitch = 1.0) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+
+      const template = preloadedUtterances[cueKey];
+      const utter = new SpeechSynthesisUtterance(template ? template.text : fallbackText);
+      utter.lang = template ? template.lang : lang;
+      utter.rate = template ? template.rate : rate;
+      utter.pitch = template ? template.pitch : pitch;
+      utter.volume = 0.95;
+
+      const voice = (template && template.voice) || pickVoiceForLang(utter.lang);
+      if (voice) utter.voice = voice;
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function readMessageAloud(text) {
+      if (!("speechSynthesis" in window)) {
+        showToast("Read aloud is not supported in this browser.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-US";
+      const v = pickVoiceForLang("en-US");
+      if (v) utter.voice = v;
+      window.speechSynthesis.speak(utter);
+      showToast("Reading response aloud...");
+    }
+
+    // ==========================================
+    // 0.5 GRAPEGREEN EXTERNAL AI MODEL BRIDGE
+    // ==========================================
+    const GRAPE_MODEL_URL = "https://grapegreen-inc.github.io/GrapeGreen/dashboard/site/Grape_Ai/grapegreen-model.json";
+    let grapeModelData = null;
+
+    async function loadGrapeGreenModel() {
+      if (grapeModelData) return grapeModelData;
+      try {
+        const res = await fetch(GRAPE_MODEL_URL, { cache: "no-cache" });
+        if (res.ok) {
+          grapeModelData = await res.json();
+        }
+      } catch (e) {
+        // Fallback handled if network/CORS blocks external JSON
+      }
+      return grapeModelData;
+    }
+
+    function queryLocalGrapeModel(modelJson, promptText) {
+      if (!modelJson || typeof modelJson !== "object") return null;
+      const lowerPrompt = promptText.toLowerCase().trim();
+      const words = lowerPrompt.split(/\s+/).filter(w => w.length > 2);
+
+      // Support common JSON structures (intents, qa, pairs, responses, data, or flat key-value maps)
+      const buckets = [];
+      if (Array.isArray(modelJson)) buckets.push(...modelJson);
+      if (Array.isArray(modelJson.intents)) buckets.push(...modelJson.intents);
+      if (Array.isArray(modelJson.qa)) buckets.push(...modelJson.qa);
+      if (Array.isArray(modelJson.data)) buckets.push(...modelJson.data);
+      if (Array.isArray(modelJson.pairs)) buckets.push(...modelJson.pairs);
+      if (Array.isArray(modelJson.responses)) buckets.push(...modelJson.responses);
+
+      let bestReply = null;
+      let bestScore = 0;
+
+      for (const item of buckets) {
+        if (!item || typeof item !== "object") continue;
+        const patterns = [].concat(
+          item.patterns || [],
+          item.triggers || [],
+          item.questions || [],
+          item.input ? [item.input] : [],
+          item.question ? [item.question] : [],
+          item.prompt ? [item.prompt] : [],
+          item.tag ? [item.tag] : []
+        ).map(p => String(p).toLowerCase());
+
+        const replies = [].concat(
+          item.responses || [],
+          item.answers || [],
+          item.output ? [item.output] : [],
+          item.answer ? [item.answer] : [],
+          item.response ? [item.response] : [],
+          item.reply ? [item.reply] : []
+        ).filter(Boolean);
+
+        if (!patterns.length || !replies.length) continue;
+
+        for (const pat of patterns) {
+          if (lowerPrompt.includes(pat) || pat.includes(lowerPrompt)) {
+            const score = pat.length + 10;
+            if (score > bestScore) {
+              bestScore = score;
+              bestReply = replies[Math.floor(Math.random() * replies.length)];
+            }
+          } else {
+            let overlap = 0;
+            for (const w of words) {
+              if (pat.includes(w)) overlap++;
+            }
+            if (overlap > bestScore) {
+              bestScore = overlap;
+              bestReply = replies[Math.floor(Math.random() * replies.length)];
+            }
+          }
+        }
+      }
+
+      if (!bestReply) {
+        // Check flat dictionary keys in grapegreen-model.json
+        for (const [k, v] of Object.entries(modelJson)) {
+          if (typeof v === "string" && k.length > 2 && lowerPrompt.includes(k.toLowerCase())) {
+            return v;
+          }
+        }
+      }
+
+      return bestReply ? String(bestReply) : null;
+    }
+
+    async function queryGrapeGreenAI(rawPrompt, cleanedPrompt, avoidReply = null) {
+      // 1. Check if API.js exposed any global Grape AI functions/objects
+      try {
+        const apiCandidates = [
+          window.GrapeAI,
+          window.Grape_Ai,
+          window.grapeAI,
+          window.API
+        ].filter(Boolean);
+
+        for (const apiObj of apiCandidates) {
+          const fn = apiObj.generateResponse || apiObj.ask || apiObj.chat || apiObj.predict || apiObj.reply || apiObj.query;
+          if (typeof fn === "function") {
+            const out = await fn.call(apiObj, cleanedPrompt || rawPrompt);
+            if (out && typeof out === "string" && out !== avoidReply) {
+              return out;
+            }
+            if (out && typeof out === "object" && (out.reply || out.response || out.text)) {
+              const textOut = out.reply || out.response || out.text;
+              if (textOut !== avoidReply) return textOut;
+            }
+          }
+        }
+
+        const globalFns = ["askGrapeAI", "grapeAiReply", "generateGrapeResponse", "getGrapeResponse"];
+        for (const fnName of globalFns) {
+          if (typeof window[fnName] === "function") {
+            const out = await window[fnName](cleanedPrompt || rawPrompt);
+            if (out && typeof out === "string" && out !== avoidReply) return out;
+          }
+        }
+      } catch (e) {
+        // Continue to model JSON lookup
+      }
+
+      // 2. Query grapegreen-model.json directly
+      const modelJson = await loadGrapeGreenModel();
+      const modelMatch = queryLocalGrapeModel(modelJson, cleanedPrompt || rawPrompt);
+      if (modelMatch && modelMatch !== avoidReply) {
+        return modelMatch;
+      }
+
+      // 3. Final graceful fallback if prompt is not in local or GrapeGreen model
+      const fallbacks = [
+        "Got it! Tell me more about what you're working on or how you're feeling today.",
+        "I hear you! Want to dive deeper into that, or is something else on your mind?"
+      ];
+      const options = fallbacks.filter(r => r !== avoidReply);
+      return (options.length ? options : fallbacks)[0];
+    }
+
+    // ==========================================
+    // 1. Q&A KNOWLEDGE BASE (CONST LIST)
+    // ==========================================
+    const QA_LIST = [
+      {
+        triggers: ["hi", "hello", "hey", "yo", "sup", "what's up", "whats up", "greetings", "howdy"],
+        responses: [
+          "Hey there! How is your day going?",
+          "Hello! What's on your mind today?",
+          "Hi! Good to see you. How are you doing?"
+        ]
+      },
+      {
+        triggers: ["how are you", "how r u", "how you doing", "how are u", "hows it going"],
+        responses: [
+          "I'm doing great, thanks for asking! How are you feeling today?",
+          "Running smooth on my end! What are you up to right now?"
+        ]
+      },
+      {
+        triggers: ["trip", "travel", "vacation", "flight", "itinerary", "planning a trip"],
+        responses: [
+          "I'd love to help plan a trip! Where are you thinking of going, and are you aiming for beaches, mountains, or a big city adventure?",
+          "Let's plan an awesome getaway! Tell me your destination vibe, budget, and how many days you have."
+        ]
+      },
+      {
+        triggers: ["coding", "code", "program", "programming", "javascript", "python", "html", "bug", "debug"],
+        responses: [
+          "Let's build something! What language or project are you working on, and what feature are you trying to get working?",
+          "Ready to debug or write some clean code! Paste your snippet or tell me what you're building."
+        ]
+      },
+      {
+        triggers: ["bye", "goodbye", "see ya", "cya", "later", "goodnight", "gn", "peace out"],
+        responses: [
+          "Catch you later! Take care of yourself.",
+          "Goodbye! Come back anytime you want to chat.",
+          "See you soon! Wishing you a great rest of your day."
+        ]
+      },
+      {
+        triggers: ["thanks", "thank you", "thx", "ty", "appreciate it"],
+        responses: [
+          "You're very welcome!",
+          "Anytime! Let me know if you need anything else.",
+          "Glad I could help!"
+        ]
+      },
+      {
+        triggers: ["who are you", "what are you", "your name"],
+        responses: [
+          "I'm Aura, your personal chat companion. We can talk about projects, travel ideas, or whatever mood you're in.",
+          "I'm Aura—here to help you brainstorm, answer questions, and keep you company."
+        ]
+      },
+      {
+        triggers: ["happy", "great", "awesome", "good", "excited", "amazing", "fantastic"],
+        responses: [
+          "Love to hear that! Keep that positive energy rolling.",
+          "That's awesome! Glad things are going well for you."
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 2. EMOTION LEXICON & VARIATIONS
+    // ==========================================
+    const EMOTIONS = {
+      sad: {
+        keywords: [
+          "sad", "unhappy", "depressed", "down", "blue", "crying", "cry", "tears",
+          "heartbroken", "lonely", "alone", "miserable", "gloomy", "upset", "hurt",
+          "sorrow", "grief", "bummed", "melancholy", "hopeless", "devastated", "low"
+        ],
+        trackKey: "furElise",
+        replies: [
+          "I'm sorry you're feeling down. Actually, I have music for that—playing Für Elise on the piano for you right now.",
+          "Take a deep breath, I'm right here with you. I have music for that—putting on Für Elise to keep you company."
+        ]
+      },
+      stressed: {
+        keywords: [
+          "stressed", "stress", "anxious", "anxiety", "overwhelmed", "panic", "panicking",
+          "nervous", "tense", "freaking out", "worried", "pressure", "burnout", "burned out",
+          "frustrated", "crazy", "chaotic", "chaos", "too much", "swamped"
+        ],
+        trackKey: "rushE",
+        replies: [
+          "Sounds like things are getting intense! I actually have music for that—let's match the energy with Rush E.",
+          "Deep breath—or let's embrace the chaos! I have music for that: launching Rush E right now."
+        ]
+      },
+      hungry: {
+        keywords: [
+          "hungry", "starving", "famished", "craving", "food", "eat", "eating",
+          "snack", "snacks", "dinner", "lunch", "breakfast", "munchies", "appetite",
+          "stomach", "hangry", "pizza", "burger", "tacos"
+        ],
+        trackKey: "entertainer",
+        replies: [
+          "Sounds like it's time to eat! I have music for that—putting on The Entertainer while you go grab some food.",
+          "Stomach rumbling? I have music for that—enjoy The Entertainer while you hunt down a snack."
+        ]
+      },
+      coolRizz: {
+        keywords: [
+          "cool", "max rizz", "rizz", "rizzler", "aura", "unstoppable", "confident",
+          "boss", "swag", "smooth", "sigma", "goated", "goat", "lit", "fire", "him", "iconic"
+        ],
+        trackKey: "noBatidao",
+        replies: [
+          "Unmatched aura detected. I have music for that—dropping No Batidão right now.",
+          "Max rizz confirmed. I have music for that—turning up No Batidão."
+        ]
+      }
+    };
+
+    // ==========================================
+    // 3. SILENT DECODERS (HTML ENTITIES, BINARY, BASE64/BASE64URL & LEETSPEAK)
+    // ==========================================
+    function decodeHtmlEntities(text) {
+      if (!/&(?:#\d+|#x[\da-fA-F]+|[a-zA-Z]+);/.test(text)) return text;
+      const textarea = document.createElement("textarea");
+      textarea.innerHTML = text;
+      return textarea.value;
+    }
+
+    function tryDecodeBinary(text) {
+      const cleaned = text.trim();
+      if (/^([01]{8}\s+)+[01]{8}$/.test(cleaned) || (/^[01]{16,}$/.test(cleaned) && cleaned.length % 8 === 0)) {
+        const bits = cleaned.replace(/\s+/g, "");
+        let result = "";
+        for (let i = 0; i < bits.length; i += 8) {
+          const charCode = parseInt(bits.slice(i, i + 8), 2);
+          if (charCode < 32 || charCode > 126) return null;
+          result += String.fromCharCode(charCode);
+        }
+        if (/[a-zA-Z]{2,}/.test(result)) {
+          return result;
+        }
+      }
+      return null;
+    }
+
+    function tryDecodeBase64(text) {
+      const trimmed = text.trim();
+      if (trimmed.length >= 6 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(trimmed)) {
+        try {
+          let normalized = trimmed.replace(/-/g, "+").replace(/_/g, "/");
+          while (normalized.length % 4 !== 0) {
+            normalized += "=";
+          }
+          const decoded = atob(normalized);
+          if (/^[\x20-\x7E]+$/.test(decoded) && /[a-zA-Z]{2,}/.test(decoded)) {
+            return decoded;
+          }
+        } catch (e) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function normalizeLeetspeak(text) {
+      let lower = text.toLowerCase();
+      lower = lower
+        .replace(/\|-\|/g, "h")
+        .replace(/\|\\\|/g, "n")
+        .replace(/\\\/\//g, "w")
+        .replace(/\|\)/g, "d")
+        .replace(/\(\)/g, "o")
+        .replace(/\[\]/g, "o");
+
+      const leetMap = {
+        "0": "o",
+        "1": "i",
+        "3": "e",
+        "4": "a",
+        "5": "s",
+        "7": "t",
+        "8": "b",
+        "9": "g",
+        "@": "a",
+        "$": "s",
+        "!": "i",
+        "+": "t"
+      };
+
+      return lower.split(/\s+/).map(word => {
+        if (/^\d+$/.test(word) && word !== "1") return word;
+        return word.split("").map(ch => leetMap[ch] || ch).join("");
+      }).join(" ");
+    }
+
+    function preprocessMessage(rawInput) {
+      let workingText = decodeHtmlEntities(rawInput.trim());
+
+      const binaryDecoded = tryDecodeBinary(workingText);
+      if (binaryDecoded) {
+        workingText = binaryDecoded;
+      } else {
+        const b64Decoded = tryDecodeBase64(workingText);
+        if (b64Decoded) {
+          workingText = b64Decoded;
+        }
+      }
+
+      const unLeeted = normalizeLeetspeak(workingText);
+      const cleaned = unLeeted.replace(/[^\w\s']/g, " ").replace(/\s+/g, " ").trim();
+      const collapsed = cleaned.replace(/(.)\1{2,}/g, "$1");
+
+      return { original: rawInput, decoded: workingText, cleaned, collapsed };
+    }
+
+    // ==========================================
+    // 4. EMOTION, Q&A & GRAPEGREEN AI CLASSIFIER
+    // ==========================================
+    async function analyzeIntent(processed, avoidReply = null) {
+      const candidates = [processed.cleaned, processed.collapsed];
+
+      // 1. Check Emotion Lexicon
+      for (const [emotionName, data] of Object.entries(EMOTIONS)) {
+        for (const kw of data.keywords) {
+          const regex = new RegExp(`\\b${kw}\\b`, "i");
+          if (candidates.some(str => regex.test(str))) {
+            const options = data.replies.filter(r => r !== avoidReply);
+            const pick = (options.length ? options : data.replies)[Math.floor(Math.random() * (options.length || data.replies.length))];
+            return {
+              type: "emotion",
+              emotion: emotionName,
+              trackKey: data.trackKey,
+              reply: pick
+            };
+          }
+        }
+      }
+
+      // 2. Check General Q&A List
+      for (const entry of QA_LIST) {
+        for (const trigger of entry.triggers) {
+          const regex = new RegExp(`\\b${trigger}\\b`, "i");
+          if (candidates.some(str => regex.test(str))) {
+            const options = entry.responses.filter(r => r !== avoidReply);
+            const pick = (options.length ? options : entry.responses)[Math.floor(Math.random() * (options.length || entry.responses.length))];
+            return { type: "qa", reply: pick };
+          }
+        }
+      }
+
+      // 3. Connect to GrapeGreen API.js & grapegreen-model.json for unsupported prompts
+      const grapeReply = await queryGrapeGreenAI(processed.decoded, processed.cleaned, avoidReply);
+      return {
+        type: "grape_ai",
+        reply: grapeReply
+      };
+    }
+
+    // ==========================================
+    // 5. WEB AUDIO SYNTHESIZER, 3-PART ENTERTAINER INTRO & TTS LYRICS
+    // ==========================================
+    const PITCH = {
+      E2: 82.41, F2: 87.31, Fs2: 92.50, G2: 98.00, Gs2: 103.83, A2: 110.00, B2: 123.47,
+      C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, Gs3: 207.65, A3: 220.00, B3: 246.94,
+      C4: 261.63, D4: 293.66, Ds4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Gs4: 415.30, A4: 440.00, B4: 493.88,
+      C5: 523.25, D5: 587.33, Ds5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, Gs5: 830.61, A5: 880.00,
+      C6: 1046.50, D6: 1174.66, E6: 1318.51
+    };
+
+    const TRACKS = {
+      furElise: {
+        title: "Für Elise — Beethoven (Instrumental)",
+        mood: "Mood: Sad / Reflective",
+        color: "#818cf8",
+        baseBpm: 126,
+        accelerates: false,
+        style: "piano",
+        notes: [
+          // Section A1
+          ["E5", 0.5, null], ["Ds5", 0.5, null],
+          ["E5", 0.5, null], ["Ds5", 0.5, null], ["E5", 0.5, null], ["B4", 0.5, null], ["D5", 0.5, null], ["C5", 0.5, null],
+          ["A4", 1.0, "A2"], ["C4", 0.5, "E3"], ["E4", 0.5, "A3"], ["A4", 0.5, null],
+          ["B4", 1.0, "E2"], ["E4", 0.5, "E3"], ["Gs4", 0.5, "Gs3"], ["B4", 0.5, null],
+          ["C5", 1.0, "A2"], ["E4", 0.5, "E3"], ["E5", 0.5, "A3"], ["Ds5", 0.5, null],
+          // Section A2
+          ["E5", 0.5, null], ["Ds5", 0.5, null], ["E5", 0.5, null], ["B4", 0.5, null], ["D5", 0.5, null], ["C5", 0.5, null],
+          ["A4", 1.0, "A2"], ["C4", 0.5, "E3"], ["E4", 0.5, "A3"], ["A4", 0.5, null],
+          ["B4", 1.0, "E2"], ["E4", 0.5, "E3"], ["C5", 0.5, "Gs3"], ["B4", 0.5, null],
+          ["A4", 1.0, "A2"], ["B4", 0.5, null], ["C5", 0.5, null], ["D5", 0.5, null],
+          // Section B (C Major Bridge)
+          ["E5", 1.0, "C3"], ["G4", 0.5, "G3"], ["F5", 0.5, "C4"], ["E5", 0.5, null],
+          ["D5", 1.0, "G2"], ["F4", 0.5, "G3"], ["E5", 0.5, "B3"], ["D5", 0.5, null],
+          ["C5", 1.0, "A2"], ["E4", 0.5, "E3"], ["D5", 0.5, "A3"], ["C5", 0.5, null],
+          ["B4", 1.0, "E2"], ["E4", 0.5, "E3"], ["E5", 0.5, "Gs3"], ["Ds5", 0.5, null],
+          // Return to Section A
+          ["E5", 0.5, null], ["Ds5", 0.5, null], ["E5", 0.5, null], ["B4", 0.5, null], ["D5", 0.5, null], ["C5", 0.5, null],
+          ["A4", 1.0, "A2"], ["C4", 0.5, "E3"], ["E4", 0.5, "A3"], ["A4", 0.5, null],
+          ["B4", 1.0, "E2"], ["E4", 0.5, "E3"], ["C5", 0.5, "Gs3"], ["B4", 0.5, null],
+          ["A4", 1.5, "A2"]
+        ]
+      },
+      rushE: {
+        title: "Rush E — Sheet Music Boss (EN TTS)",
+        mood: "Mood: Stressed / High Energy",
+        color: "#fb7185",
+        baseBpm: 118,
+        accelerates: true,
+        style: "piano",
+        notes: [
+          // Iconic slow build + EN TTS vocal cue
+          ["E4", 0.75, "A2", { key: "rushE_0", text: "E, E, E, E, rush E!", lang: "en-US", rate: 1.25, pitch: 1.15 }],
+          ["E4", 0.75, null], ["E4", 0.75, "E3"], ["E4", 0.75, null],
+          ["E4", 0.45, "A2"], ["E4", 0.45, null], ["E4", 0.45, "E3"], ["E4", 0.45, null],
+          // 16th note machine gun E
+          ["E4", 0.25, "A2"], ["E4", 0.25, null], ["E4", 0.25, null], ["E4", 0.25, null],
+          ["E4", 0.25, "E3"], ["E4", 0.25, null], ["F4", 0.25, null], ["E4", 0.25, null],
+          ["Ds4", 0.25, "A2"], ["E4", 0.25, null], ["C5", 0.5, "A3"], ["B4", 0.5, null], ["A4", 0.5, "E3"],
+          ["Gs4", 0.5, "E3"], ["A4", 0.5, null], ["B4", 1.0, "E2"],
+          // Phrase 2 + EN TTS vocal cue
+          ["E4", 0.25, "A2", { key: "rushE_1", text: "Faster, faster, keep going!", lang: "en-US", rate: 1.35, pitch: 1.2 }],
+          ["E4", 0.25, null], ["E4", 0.25, null], ["E4", 0.25, null],
+          ["E4", 0.25, "E3"], ["E4", 0.25, null], ["F4", 0.25, null], ["E4", 0.25, null],
+          ["Ds4", 0.25, "A2"], ["E4", 0.25, null], ["D5", 0.5, "A3"], ["C5", 0.5, null], ["B4", 0.5, "E3"],
+          ["A4", 0.5, "A2"], ["Gs4", 0.5, null], ["A4", 1.0, "A3"],
+          // High Octave Frenzy
+          ["E5", 0.25, "A2"], ["E5", 0.25, null], ["E5", 0.25, "E3"], ["E5", 0.25, null],
+          ["E5", 0.25, "A2"], ["E5", 0.25, null], ["F5", 0.25, "E3"], ["E5", 0.25, null],
+          ["Ds5", 0.25, "A2"], ["E5", 0.25, null], ["C5", 0.5, "A3"], ["B4", 0.5, null], ["A4", 0.5, "E3"],
+          ["Gs4", 0.25, "E2"], ["A4", 0.25, null], ["B4", 0.25, "E3"], ["C5", 0.25, null],
+          ["D5", 0.25, "E2"], ["E5", 0.25, null], ["F5", 0.25, "Gs3"], ["Gs5", 0.25, null],
+          ["A5", 1.0, "A2"]
+        ]
+      },
+      entertainer: {
+        title: "The Entertainer — Scott Joplin (Instrumental)",
+        mood: "Mood: Hungry / Upbeat Ragtime",
+        color: "#fbbf24",
+        baseBpm: 138,
+        accelerates: false,
+        style: "piano",
+        notes: [
+          // Intro Phrase 1 (High Octave 6 -> 5)
+          ["D6", 0.25, null], ["E6", 0.25, null], ["C6", 0.25, null], ["A5", 0.5, "A4"], ["B5", 0.25, null], ["G5", 0.5, "G4"],
+          // Intro Phrase 2 (Middle Octave 5 -> 4)
+          ["D5", 0.25, null], ["E5", 0.25, null], ["C5", 0.25, null], ["A4", 0.5, "A3"], ["B4", 0.25, null], ["G4", 0.5, "G3"],
+          // Intro Phrase 3 (Low Octave 4 -> 3)
+          ["D4", 0.25, null], ["E4", 0.25, null], ["C4", 0.25, null], ["A3", 0.5, "A2"], ["B3", 0.25, null], ["G3", 0.75, "G2"],
+          // Main Theme A
+          ["D4", 0.5, null], ["Ds4", 0.5, null], ["E4", 0.5, null], ["C5", 1.0, "C3"],
+          ["E4", 0.5, "G3"], ["C5", 1.0, "C3"], ["E4", 0.5, "G3"], ["C5", 1.5, "C3"],
+          ["C5", 0.5, null], ["D5", 0.5, null], ["Ds5", 0.5, null], ["E5", 0.5, "C3"],
+          ["C5", 0.5, "G3"], ["D5", 0.5, null], ["E5", 1.0, "C3"], ["B4", 0.5, "G3"],
+          ["D5", 1.0, "G3"], ["C5", 1.5, "C3"],
+          // Theme Repeat + Variation
+          ["D4", 0.5, null], ["Ds4", 0.5, null], ["E4", 0.5, null], ["C5", 1.0, "C3"],
+          ["E4", 0.5, "G3"], ["C5", 1.0, "C3"], ["E4", 0.5, "G3"], ["C5", 1.5, "C3"],
+          ["A4", 0.5, "F3"], ["G4", 0.5, null], ["Fs4", 0.5, null], ["A4", 0.5, "F3"],
+          ["C5", 0.5, null], ["E5", 1.0, "C3"], ["D5", 0.5, "G3"], ["C5", 0.5, null], ["A4", 0.5, null], ["D5", 1.5, "G3"],
+          // Closing Ragtime Cadence
+          ["D4", 0.5, null], ["Ds4", 0.5, null], ["E4", 0.5, null], ["C5", 1.0, "C3"],
+          ["E4", 0.5, "G3"], ["C5", 1.0, "C3"], ["E4", 0.5, "G3"], ["C5", 1.0, "C3"],
+          ["C5", 0.5, null], ["D5", 0.5, null], ["E5", 0.5, "C3"], ["C5", 0.5, null],
+          ["D5", 0.5, "G3"], ["E5", 0.5, null], ["B4", 0.5, "G3"], ["D5", 0.5, null], ["C5", 1.5, "C3"]
+        ]
+      },
+      noBatidao: {
+        title: "No Batidão — Brazilian Phonk (PT-BR TTS)",
+        mood: "Mood: Max Rizz / Unmatched Aura",
+        color: "#10b981",
+        baseBpm: 132,
+        accelerates: false,
+        style: "phonk",
+        notes: [
+          // Iconic Phonk Hook + Portuguese (pt-BR) TTS Lyrics
+          ["E4", 0.75, "E2", { key: "noBatidao_0", text: "No batidão, sente a pressão!", lang: "pt-BR", rate: 1.15, pitch: 0.85 }],
+          ["E4", 0.75, "E2"], ["G4", 0.5, "E2"],
+          ["Fs4", 0.75, "C3"], ["E4", 0.75, "C3"], ["B3", 0.5, "B2"],
+          ["E4", 0.75, "E2"], ["E4", 0.75, "E2"], ["A4", 0.5, "E2"],
+          ["G4", 0.75, "C3"], ["Fs4", 0.75, "B2"], ["E4", 0.5, "B2"],
+          // Drop Section + Portuguese TTS Hook 2
+          ["E5", 0.5, "E2", { key: "noBatidao_1", text: "Vem no ritmo do batidão, sem parar!", lang: "pt-BR", rate: 1.2, pitch: 0.85 }],
+          ["E5", 0.25, null], ["E5", 0.5, "E2"], ["G5", 0.5, "G2"], ["Fs5", 0.25, null],
+          ["E5", 0.5, "C3"], ["D5", 0.5, "C3"], ["B4", 0.5, "B2"], ["D5", 0.5, "B2"],
+          ["E5", 0.5, "E2"], ["E5", 0.25, null], ["E5", 0.5, "E2"], ["A5", 0.5, "A2"], ["G5", 0.25, null],
+          ["Fs5", 0.5, "C3"], ["E5", 0.5, "B2"], ["Ds5", 0.5, "B2"], ["E5", 0.5, "E2"],
+          // Phonk Breakdown + Portuguese TTS Hook 3
+          ["B4", 0.5, "E2", { key: "noBatidao_2", text: "Aura máxima, ninguém segura!", lang: "pt-BR", rate: 1.15, pitch: 0.8 }],
+          ["E5", 0.5, "E2"], ["G5", 0.5, "G2"], ["Fs5", 0.5, "Fs2"],
+          ["E5", 0.5, "C3"], ["B4", 0.5, "C3"], ["C5", 0.5, "B2"], ["B4", 0.5, "B2"],
+          ["E4", 0.75, "E2"], ["G4", 0.75, "G2"], ["Fs4", 0.5, "B2"],
+          ["E4", 1.5, "E2"]
+        ]
+      }
+    };
+
+    let audioCtx = null;
+    let currentTrackKey = null;
+    let isPlaying = false;
+    let stepIndex = 0;
+    let currentBpm = 120;
+    let timerId = null;
+
+    function playPianoTone(freq, durationSec, isBass = false) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const release = Math.max(durationSec * 1.4, 0.35);
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(isBass ? freq * 5 : freq * 7, now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.4, 160), now + release);
+
+      const masterGain = audioCtx.createGain();
+      const peak = isBass ? 0.2 : 0.18;
+      masterGain.gain.setValueAtTime(0.001, now);
+      masterGain.gain.linearRampToValueAtTime(peak, now + 0.006);
+      masterGain.gain.exponentialRampToValueAtTime(0.001, now + release);
+
+      filter.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      const partials = [
+        { ratio: 1, type: "triangle", weight: 1.0, detune: 0 },
+        { ratio: 2, type: "sine", weight: 0.4, detune: 3 },
+        { ratio: 3, type: "sine", weight: 0.15, detune: -3 }
+      ];
+
+      partials.forEach(p => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = p.type;
+        osc.frequency.setValueAtTime(freq * p.ratio, now);
+        osc.detune.setValueAtTime(p.detune, now);
+        g.gain.setValueAtTime(p.weight, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + release / p.ratio);
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(now);
+        osc.stop(now + release + 0.02);
+      });
+    }
+
+    function playPhonkTone(freq, durationSec, isBass = false) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (isBass) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq * 1.8, now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.32, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + Math.max(durationSec * 1.2, 0.3));
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + Math.max(durationSec * 1.2, 0.32));
+      } else {
+        const release = Math.max(durationSec * 1.1, 0.22);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(freq * 2.2, now);
+        filter.Q.setValueAtTime(2.5, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + release);
+
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        [1, 1.48].forEach(ratio => {
+          const osc = audioCtx.createOscillator();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(freq * ratio, now);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + release + 0.02);
+        });
+      }
+    }
+
+    function startTrack(trackKey) {
+      if (!TRACKS[trackKey]) return;
+      warmUpTTSEngine();
+
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      clearTimeout(timerId);
+      currentTrackKey = trackKey;
+      const track = TRACKS[trackKey];
+      stepIndex = 0;
+      currentBpm = track.baseBpm;
+      isPlaying = true;
+
+      const trackerBar = document.getElementById("music-tracker");
+      trackerBar.classList.add("visible");
+
+      document.getElementById("track-title").textContent = track.title;
+      document.getElementById("track-mood").textContent = track.mood;
+      document.getElementById("progress-fill").style.background = track.color;
+      document.getElementById("disc-icon").classList.add("spinning");
+      document.getElementById("play-pause-btn").textContent = "❚❚ Pause";
+      document.getElementById("play-pause-btn").classList.add("active");
+
+      stepMusic();
+    }
+
+    function stepMusic() {
+      if (!isPlaying || !currentTrackKey) return;
+
+      const track = TRACKS[currentTrackKey];
+      const [noteName, beats, bassName, ttsCue] = track.notes[stepIndex];
+      const secPerBeat = 60 / currentBpm;
+      const durationSec = beats * secPerBeat;
+
+      const playFn = track.style === "phonk" ? playPhonkTone : playPianoTone;
+
+      if (PITCH[noteName]) {
+        playFn(PITCH[noteName], durationSec, false);
+      }
+      if (bassName && PITCH[bassName]) {
+        playFn(PITCH[bassName], durationSec * 1.4, true);
+      }
+      if (ttsCue) {
+        speakLyricCue(ttsCue.key, ttsCue.text, ttsCue.lang, ttsCue.rate, ttsCue.pitch);
+      }
+
+      const pct = Math.round(((stepIndex + 1) / track.notes.length) * 100);
+      document.getElementById("progress-fill").style.width = `${pct}%`;
+      document.getElementById("note-indicator").textContent = `NOTE: ${noteName.replace("s", "#")}`;
+      document.getElementById("bpm-indicator").textContent = `BPM: ${Math.round(currentBpm)}`;
+
+      if (track.accelerates) {
+        currentBpm = Math.min(250, currentBpm + 1.1);
+      }
+
+      stepIndex++;
+      if (stepIndex >= track.notes.length) {
+        stepIndex = track.accelerates ? 8 : 0;
+      }
+
+      timerId = setTimeout(stepMusic, durationSec * 1000);
+    }
+
+    function togglePlayPause() {
+      if (!currentTrackKey) return;
+      if (isPlaying) {
+        isPlaying = false;
+        clearTimeout(timerId);
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        document.getElementById("disc-icon").classList.remove("spinning");
+        document.getElementById("play-pause-btn").textContent = "▶ Play";
+        document.getElementById("play-pause-btn").classList.remove("active");
+      } else {
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        isPlaying = true;
+        document.getElementById("disc-icon").classList.add("spinning");
+        document.getElementById("play-pause-btn").textContent = "❚❚ Pause";
+        document.getElementById("play-pause-btn").classList.add("active");
+        stepMusic();
+      }
+    }
+
+    function stopMusic() {
+      isPlaying = false;
+      clearTimeout(timerId);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stepIndex = 0;
+      document.getElementById("disc-icon").classList.remove("spinning");
+      document.getElementById("progress-fill").style.width = "0%";
+      document.getElementById("note-indicator").textContent = "NOTE: --";
+      document.getElementById("music-tracker").classList.remove("visible");
+    }
+
+    // ==========================================
+    // 6. CHAT INTERFACE, TOAST & 3-DOT MENU HANDLERS
+    // ==========================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2200);
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".msg-menu-wrap")) {
+        document.querySelectorAll(".dots-dropdown.show").forEach(el => el.classList.remove("show"));
+        document.querySelectorAll(".dots-btn.open").forEach(el => el.classList.remove("open"));
+      }
+    });
+
+    function appendMessage(text, sender, sourcePrompt = null) {
+      const box = document.getElementById("chat-box");
+
+      const row = document.createElement("div");
+      row.className = `msg-row ${sender}`;
+
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `msg ${sender}`;
+
+      // HTML-safe output rendering via textContent (prevents XSS)
+      const textSpan = document.createElement("div");
+      textSpan.className = "msg-text";
+      textSpan.textContent = text;
+      msgDiv.appendChild(textSpan);
+
+      const badgeDiv = document.createElement("div");
+      msgDiv.appendChild(badgeDiv);
+
+      row.appendChild(msgDiv);
+
+      // Attach vertical 3-dot menu next to bot responses
+      if (sender === "bot") {
+        const menuWrap = document.createElement("div");
+        menuWrap.className = "msg-menu-wrap";
+
+        const dotsBtn = document.createElement("button");
+        dotsBtn.type = "button";
+        dotsBtn.className = "dots-btn";
+        dotsBtn.title = "Response actions";
+        dotsBtn.innerHTML = "&#8942;";
+
+        const dropdown = document.createElement("div");
+        dropdown.className = "dots-dropdown";
+
+        let feedbackState = null;
+
+        const likeBtn = document.createElement("button");
+        likeBtn.type = "button";
+        likeBtn.className = "menu-item";
+        likeBtn.innerHTML = "<span>👍</span> Like response";
+
+        const dislikeBtn = document.createElement("button");
+        dislikeBtn.type = "button";
+        dislikeBtn.className = "menu-item";
+        dislikeBtn.innerHTML = "<span>👎</span> Dislike response";
+
+        const readBtn = document.createElement("button");
+        readBtn.type = "button";
+        readBtn.className = "menu-item";
+        readBtn.innerHTML = "<span>🔊</span> Read aloud";
+
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "menu-item";
+        retryBtn.innerHTML = "<span>🔄</span> Retry";
+
+        const reportBtn = document.createElement("button");
+        reportBtn.type = "button";
+        reportBtn.className = "menu-item danger";
+        reportBtn.innerHTML = "<span>🚩</span> Report";
+
+        function updateBadge() {
+          badgeDiv.innerHTML = "";
+          if (feedbackState === "liked") {
+            const b = document.createElement("span");
+            b.className = "msg-badge";
+            b.textContent = "👍 Liked";
+            badgeDiv.appendChild(b);
+          } else if (feedbackState === "disliked") {
+            const b = document.createElement("span");
+            b.className = "msg-badge";
+            b.textContent = "👎 Disliked";
+            badgeDiv.appendChild(b);
+          } else if (feedbackState === "reported") {
+            const b = document.createElement("span");
+            b.className = "msg-badge";
+            b.textContent = "🚩 Reported";
+            badgeDiv.appendChild(b);
+          }
+        }
+
+        likeBtn.onclick = () => {
+          feedbackState = feedbackState === "liked" ? null : "liked";
+          likeBtn.classList.toggle("selected", feedbackState === "liked");
+          dislikeBtn.classList.remove("selected");
+          updateBadge();
+          dropdown.classList.remove("show");
+          dotsBtn.classList.remove("open");
+          if (feedbackState === "liked") showToast("Thanks for the feedback!");
+        };
+
+        dislikeBtn.onclick = () => {
+          feedbackState = feedbackState === "disliked" ? null : "disliked";
+          dislikeBtn.classList.toggle("selected", feedbackState === "disliked");
+          likeBtn.classList.remove("selected");
+          updateBadge();
+          dropdown.classList.remove("show");
+          dotsBtn.classList.remove("open");
+          if (feedbackState === "disliked") showToast("Feedback noted.");
+        };
+
+        readBtn.onclick = () => {
+          dropdown.classList.remove("show");
+          dotsBtn.classList.remove("open");
+          readMessageAloud(textSpan.textContent);
+        };
+
+        retryBtn.onclick = async () => {
+          dropdown.classList.remove("show");
+          dotsBtn.classList.remove("open");
+          if (!sourcePrompt) {
+            showToast("Regenerated greeting.");
+            return;
+          }
+          const processed = preprocessMessage(sourcePrompt);
+          const regenerated = await analyzeIntent(processed, textSpan.textContent);
+          textSpan.textContent = regenerated.reply;
+          feedbackState = null;
+          likeBtn.classList.remove("selected");
+          dislikeBtn.classList.remove("selected");
+          updateBadge();
+          showToast("Response regenerated.");
+          if (regenerated.type === "emotion" && regenerated.trackKey) {
+            startTrack(regenerated.trackKey);
+          }
+        };
+
+        reportBtn.onclick = () => {
+          feedbackState = "reported";
+          likeBtn.classList.remove("selected");
+          dislikeBtn.classList.remove("selected");
+          updateBadge();
+          dropdown.classList.remove("show");
+          dotsBtn.classList.remove("open");
+          showToast("Response reported for review.");
+        };
+
+        dotsBtn.onclick = (e) => {
+          e.stopPropagation();
+          const isOpen = dropdown.classList.contains("show");
+          document.querySelectorAll(".dots-dropdown.show").forEach(el => el.classList.remove("show"));
+          document.querySelectorAll(".dots-btn.open").forEach(el => el.classList.remove("open"));
+          if (!isOpen) {
+            dropdown.classList.add("show");
+            dotsBtn.classList.add("open");
+          }
+        };
+
+        dropdown.appendChild(likeBtn);
+        dropdown.appendChild(dislikeBtn);
+        dropdown.appendChild(readBtn);
+        dropdown.appendChild(retryBtn);
+        dropdown.appendChild(reportBtn);
+
+        menuWrap.appendChild(dotsBtn);
+        menuWrap.appendChild(dropdown);
+        row.appendChild(menuWrap);
+      }
+
+      const starterGrid = document.getElementById("starter-grid");
+      if (starterGrid) {
+        box.insertBefore(row, starterGrid);
+      } else {
+        box.appendChild(row);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function hideStarterGrid() {
+      const grid = document.getElementById("starter-grid");
+      if (grid) {
+        grid.remove();
+      }
+    }
+
+    async function processUserMessage(rawText) {
+      warmUpTTSEngine();
+      hideStarterGrid();
+      const processed = preprocessMessage(rawText);
+      appendMessage(rawText, "user");
+
+      const result = await analyzeIntent(processed);
+
+      setTimeout(() => {
+        appendMessage(result.reply, "bot", rawText);
+        if (result.type === "emotion" && result.trackKey) {
+          startTrack(result.trackKey);
+        }
+      }, 200);
+    }
+
+    function handleUserSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById("user-input");
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = "";
+      processUserMessage(val);
+    }
+
+    function sendQuick(text) {
+      processUserMessage(text);
+    }
+
+    // Preload TTS voices + GrapeGreen model on page startup
+    window.addEventListener("DOMContentLoaded", () => {
+      preloadTTS();
+      loadGrapeGreenModel();
+      appendMessage(
+        "Hello! I'm Aura. Ask me anything, tell me how your day is going, or pick one of the options below—how can I help you today?",
+        "bot",
+        "hello"
+      );
+    });
+  </script>
+</body>
+</html>
